@@ -1,0 +1,1263 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mini Farm Island 3D</title>
+    <!-- Google Fonts: Kanit -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600&display=swap" rel="stylesheet">
+    
+    <!-- Three.js, OrbitControls, and Tone.js Libraries via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            font-family: 'Kanit', sans-serif;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #64c7ff;
+        }
+        #canvas-container {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Glassmorphism UI Styling matching screenshots */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.05);
+            position: absolute;
+            z-index: 10;
+            padding: 22px;
+            transition: all 0.3s ease;
+        }
+
+        /* Left Panel */
+        #left-panel {
+            top: 24px;
+            left: 24px;
+            width: 260px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .panel-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #2c3e50;
+            margin: 0 0 4px 0;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .stat-box {
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 14px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+        .stat-icon { font-size: 22px; }
+        .stat-info { display: flex; flex-direction: column; }
+        .stat-label { font-size: 11px; color: #8a99a6; font-weight: 400; }
+        .stat-value { font-size: 16px; font-weight: 600; color: #2c3e50; }
+        
+        .btn-sell {
+            color: #2c3e50;
+            border: none;
+            border-radius: 12px;
+            padding: 12px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            width: 100%;
+            text-align: center;
+        }
+        .btn-sell.active {
+            background: #f1c40f;
+            box-shadow: 0 4px 15px rgba(241, 196, 15, 0.3);
+        }
+        .btn-sell.active:hover { background: #f39c12; }
+        .btn-sell.disabled {
+            background: #e0e0e0;
+            color: #9e9e9e;
+            cursor: not-allowed;
+            box-shadow: none;
+        }
+        .btn-subtext {
+            font-size: 11px;
+            color: #7f8c8d;
+            text-align: center;
+            margin-top: -8px;
+            font-weight: 400;
+        }
+
+        /* Right Panel */
+        #right-panel {
+            top: 24px;
+            right: 24px;
+            width: 320px;
+            display: flex;
+            flex-direction: column;
+            padding: 16px 20px;
+        }
+        .tabs {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid rgba(0,0,0,0.05);
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 10px 0;
+            background: none;
+            border: none;
+            font-size: 14px;
+            font-weight: 500;
+            color: #95a5a6;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: center;
+        }
+        .tab-btn.active {
+            color: #2ecc71;
+            font-weight: 600;
+            border-bottom: 3px solid #2ecc71;
+        }
+        .shop-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .shop-item {
+            background: #ffffff;
+            border: 2px solid #e2e8f0;
+            border-radius: 14px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .shop-item:hover {
+            border-color: #2ecc71;
+            background: #fafafa;
+        }
+        .shop-item.selected {
+            border-color: #2ecc71;
+            background: rgba(46, 204, 113, 0.05);
+        }
+        .item-details { display: flex; flex-direction: column; gap: 2px; }
+        .item-title { font-weight: 600; color: #2c3e50; font-size: 14px;}
+        .item-cost { font-size: 12px; color: #e74c3c; font-weight: 500;}
+        .item-reward { font-size: 12px; color: #2ecc71; text-align: right; font-weight: 600;}
+        .item-time { font-size: 11px; color: #95a5a6; text-align: right;}
+
+        /* Bottom Guide Bar */
+        #bottom-panel {
+            bottom: 24px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 10px 24px;
+            background: rgba(44, 62, 80, 0.85);
+            color: white;
+            border-radius: 30px;
+            font-size: 13px;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        #bottom-panel span { color: #f1c40f; font-weight: 600; }
+
+        /* Robot Quiz Badge */
+        .robot-label {
+            position: absolute;
+            z-index: 5;
+            background: #f1c40f;
+            color: #2c3e50;
+            padding: 4px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 600;
+            border: 2px solid #2c3e50;
+            transform: translate(-50%, -100%);
+            pointer-events: none;
+            white-space: nowrap;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+        }
+        .robot-label.buff { background: #3498db; color: white; border-color: white; }
+        .robot-label.broken { background: #e74c3c; color: white; border-color: white; }
+
+        /* Quiz Overlay Modal */
+        #quiz-modal {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.35);
+            backdrop-filter: blur(6px);
+            z-index: 100;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            opacity: 0; pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+        #quiz-modal.active { opacity: 1; pointer-events: auto; }
+        .modal-content {
+            background: white;
+            width: 440px;
+            padding: 30px;
+            border-radius: 24px;
+            text-align: center;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            border: 4px solid #3498db;
+        }
+        .quiz-header { font-size: 18px; font-weight: 600; color: #2980b9; display: flex; align-items: center; justify-content: center; gap: 8px;}
+        .quiz-q { font-size: 32px; font-weight: 600; color: #2c3e50; background: #f2f4f4; padding: 20px; border-radius: 16px; margin: 10px 0; }
+        .quiz-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        .quiz-opt {
+            background: #3498db; color: white; border: none; padding: 16px;
+            border-radius: 14px; font-size: 20px; font-weight: 600; cursor: pointer;
+            transition: all 0.15s;
+        }
+        .quiz-opt:hover { background: #2980b9; transform: translateY(-2px); }
+        .quiz-opt:active { transform: scale(0.97); }
+        .close-modal { background: #e74c3c; color: white; border: none; padding: 10px; border-radius: 10px; cursor: pointer; font-size: 14px; font-weight: 500; margin-top: 5px;}
+
+        /* Action Text FX */
+        .floating-text {
+            position: absolute;
+            z-index: 50;
+            font-weight: 600;
+            font-size: 26px;
+            pointer-events: none;
+            animation: driftUp 1s forwards ease-out;
+        }
+
+        @keyframes driftUp {
+            0% { transform: translateY(0); opacity: 1; }
+            100% { transform: translateY(-70px); opacity: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="canvas-container"></div>
+
+    <!-- HUD Left Side -->
+    <div id="left-panel" class="glass-panel">
+        <h2 class="panel-title">🌾 Mini Farm Island</h2>
+        <div class="stat-box">
+            <span class="stat-icon">🪙</span>
+            <div class="stat-info">
+                <span class="stat-label">เงินสะสม</span>
+                <span class="stat-value" id="money-display">100 เหรียญ</span>
+            </div>
+        </div>
+        <div class="stat-box">
+            <span class="stat-icon">📦</span>
+            <div class="stat-info">
+                <span class="stat-label">ผลผลิตในคลัง</span>
+                <span class="stat-value" id="inv-display">0 ชิ้น</span>
+            </div>
+        </div>
+        <button class="btn-sell disabled" id="btn-sell-all" onclick="sellAllCrops()">ขายผลผลิตทั้งหมด</button>
+        <div class="btn-subtext" id="sell-subtext">ปลูกพืชเพื่อเก็บเกี่ยว</div>
+    </div>
+
+    <!-- HUD Right Side -->
+    <div id="right-panel" class="glass-panel">
+        <div class="tabs">
+            <button class="tab-btn active" id="tab-seeds" onclick="switchTab('seeds')">🛒 เมล็ดพันธุ์</button>
+            <button class="tab-btn" id="tab-build" onclick="switchTab('build')">🔨 ก่อสร้าง</button>
+        </div>
+        
+        <!-- Seeds Content -->
+        <div class="shop-container" id="container-seeds">
+            <div class="shop-item selected" id="item-tomato" onclick="selectSeed('tomato')">
+                <div class="item-details">
+                    <span class="item-title">มะเขือเทศ 🍅</span>
+                    <span class="item-cost">ปลูก: -10 🪙</span>
+                </div>
+                <div>
+                    <div class="item-reward">ขาย: +25 🪙</div>
+                    <div class="item-time">5 วินาที</div>
+                </div>
+            </div>
+            <div class="shop-item" id="item-carrot" onclick="selectSeed('carrot')">
+                <div class="item-details">
+                    <span class="item-title">แครอท 🥕</span>
+                    <span class="item-cost">ปลูก: -20 🪙</span>
+                </div>
+                <div>
+                    <div class="item-reward">ขาย: +60 🪙</div>
+                    <div class="item-time">8 วินาที</div>
+                </div>
+            </div>
+            <div class="shop-item" id="item-cabbage" onclick="selectSeed('cabbage')">
+                <div class="item-details">
+                    <span class="item-title">กะหล่ำปลี 🥬</span>
+                    <span class="item-cost">ปลูก: -50 🪙</span>
+                </div>
+                <div>
+                    <div class="item-reward">ขาย: +200 🪙</div>
+                    <div class="item-time">12 วินาที</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Construction Content -->
+        <div class="shop-container" id="container-build" style="display: none;">
+            <div class="shop-item" onclick="buyPlotExpansion()">
+                <div class="item-details">
+                    <span class="item-title">ขยายแปลงผัก 🟫</span>
+                    <span class="item-cost" id="plot-cost-text">ราคา: -150 🪙</span>
+                </div>
+                <div>
+                    <div class="item-reward" id="plot-count-text">(6/12 ช่อง)</div>
+                </div>
+            </div>
+            <div class="shop-item" onclick="buyHouseUpgrade()">
+                <div class="item-details">
+                    <span class="item-title">ต่อเติมบ้าน 🏠</span>
+                    <span class="item-cost" id="house-cost-text">ระดับ 2: -300 🪙</span>
+                </div>
+                <div>
+                    <div class="item-reward" id="house-level-text">ระดับ 1 -> 2</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom Center Help Text -->
+    <div id="bottom-panel">
+        เลือกเมล็ด ➔ คลิกแปลงดิน <span>ปลูก</span> ➔ รอต้นโตเต็มที่ ➔ คลิก <span>เก็บเกี่ยว</span>
+    </div>
+
+    <!-- Floating Label above Robot Head -->
+    <div id="robot-tag" class="robot-label">QUIZ 🤖</div>
+
+    <!-- Quiz Window Modal -->
+    <div id="quiz-modal">
+        <div class="modal-content">
+            <div class="quiz-header">🤖 หุ่นยนต์ช่วยรดน้ำ</div>
+            <p style="margin:0; font-size:13px; color:#7f8c8d;">ตอบคำถามถูกรับบัฟโตไว 1.5x เป็นเวลา 10 วินาที!</p>
+            <div class="quiz-q" id="quiz-question">0 + 0 = ?</div>
+            <div class="quiz-grid" id="quiz-options"></div>
+            <button class="close-modal" onclick="closeQuiz()">ปิดหน้าต่าง</button>
+        </div>
+    </div>
+
+    <script>
+        // --- GAME PARAMETERS ---
+        let gameState = {
+            money: 100,
+            inventory: { tomato: 0, carrot: 0, cabbage: 0 },
+            selectedSeed: 'tomato',
+            maxPlots: 6,
+            houseLevel: 1,
+            robotStatus: 'ready', 
+            robotTimer: 0,
+            buffMultiplier: 1.0
+        };
+
+        const cropConfigs = {
+            tomato: { cost: 10, sell: 25, time: 5, color: 0xff3838, geomType: 'tomato' },
+            carrot: { cost: 20, sell: 60, time: 8, color: 0xffa012, geomType: 'carrot' },
+            cabbage: { cost: 50, sell: 200, time: 12, color: 0xa2f3a2, geomType: 'cabbage' }
+        };
+
+        // --- SYNTHETIC AUDIO (Tone.js) ---
+        const synth = new Tone.Synth().toDestination();
+        const harvestSynth = new Tone.PolySynth().toDestination();
+        const errorSynth = new Tone.Synth({oscillator:{type:'square'}}).toDestination();
+
+        function playSound(type) {
+            try {
+                if (Tone.context.state !== 'running') Tone.start();
+                const now = Tone.now();
+                if (type === 'plant') {
+                    synth.triggerAttackRelease("G4", "16n", now);
+                    synth.triggerAttackRelease("C5", "16n", now + 0.05);
+                } else if (type === 'harvest') {
+                    harvestSynth.triggerAttackRelease(["E5", "G5", "C6"], "8n", now);
+                } else if (type === 'error') {
+                    errorSynth.triggerAttackRelease("A2", "8n", now, 0.5);
+                } else if (type === 'correct') {
+                    synth.triggerAttackRelease("E5", "16n", now);
+                    synth.triggerAttackRelease("A5", "16n", now + 0.06);
+                    synth.triggerAttackRelease("E6", "8n", now + 0.12);
+                } else if (type === 'wrong') {
+                    synth.triggerAttackRelease("D3", "4n", now);
+                    synth.frequency.rampTo(60, 0.25, now);
+                }
+            } catch(e){}
+        }
+
+        // --- THREE.JS GRAPHICS SETUP ---
+        let scene, camera, renderer, controls;
+        let plots = [];
+        let interactiveObjects = [];
+        let robotMesh, houseGroup, chimneySmoke = [], waterDrops = [], sparkParticles = [];
+        let trees = [];
+        let oceanMesh;
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xaee5ff);
+
+            camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.1, 1000);
+            // Angle matching the isometric-casual style from screenshots
+            camera.position.set(0, 14, 18);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.minDistance = 8;
+            controls.maxDistance = 28;
+            controls.maxPolarAngle = Math.PI / 2 - 0.08; // Prevent looking under ground
+            controls.target.set(0, 0, 0.5);
+
+            // Vibrant Lights Setup
+            const ambient = new THREE.AmbientLight(0xffffff, 0.65);
+            scene.add(ambient);
+
+            const sunLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            sunLight.position.set(12, 22, 12);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            createWorldEnvironment();
+            createFarmGrid();
+            
+            window.addEventListener('resize', onWindowResize);
+            window.addEventListener('click', onSceneClick);
+        }
+
+        // --- GEOMETRY/WORLD GENERATORS ---
+        function createWorldEnvironment() {
+            // Rounded Flat-Shaded Island Dome
+            const island = new THREE.Group();
+            
+            const grassTop = new THREE.Mesh(
+                new THREE.CylinderGeometry(11, 11, 2, 40),
+                new THREE.MeshStandardMaterial({ color: 0x7be368, roughness: 0.8, flatShading: true })
+            );
+            grassTop.receiveShadow = true;
+            grassTop.position.y = 0;
+            island.add(grassTop);
+
+            const beachBottom = new THREE.Mesh(
+                new THREE.CylinderGeometry(11, 9.5, 2.5, 40),
+                new THREE.MeshStandardMaterial({ color: 0xfce9a7, roughness: 0.9, flatShading: true })
+            );
+            beachBottom.position.y = -1.5;
+            island.add(beachBottom);
+            scene.add(island);
+
+            // Water Plane Waves
+            const oceanGeom = new THREE.PlaneGeometry(120, 120, 30, 30);
+            const oceanMat = new THREE.MeshStandardMaterial({ color: 0x42b7ff, roughness: 0.2, transparent: true, opacity: 0.85, flatShading: true });
+            oceanMesh = new THREE.Mesh(oceanGeom, oceanMat);
+            oceanMesh.rotation.x = -Math.PI / 2;
+            oceanMesh.position.y = -2.5;
+            scene.add(oceanMesh);
+
+            // Build House Structure Container
+            houseGroup = new THREE.Group();
+            houseGroup.position.set(0, 1.0, -5.5);
+            scene.add(houseGroup);
+            assembleHouseModel();
+
+            // Build Water Well
+            const well = new THREE.Group();
+            well.position.set(-4.5, 1.0, -3.0);
+            
+            const base = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 0.9, 12), new THREE.MeshStandardMaterial({ color: 0x9fa4a6, roughness:0.7, flatShading: true }));
+            base.position.y = 0.45;
+            base.castShadow = true; base.receiveShadow = true;
+            well.add(base);
+
+            const waterInside = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.78, 0.1, 12), new THREE.MeshStandardMaterial({ color: 0x2e86c1, roughness:0.1 }));
+            waterInside.position.y = 0.86;
+            well.add(waterInside);
+
+            const post1 = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.6, 0.1), new THREE.MeshStandardMaterial({ color: 0x8e5824, roughness:0.8 }));
+            post1.position.set(-0.65, 1.1, 0);
+            post1.castShadow = true;
+            const post2 = post1.clone(); post2.position.x = 0.65;
+            well.add(post1, post2);
+
+            const wellRoof = new THREE.Mesh(new THREE.ConeGeometry(1.2, 0.7, 4), new THREE.MeshStandardMaterial({ color: 0xe74c3c, flatShading: true }));
+            wellRoof.position.y = 2.1;
+            wellRoof.rotation.y = Math.PI/4;
+            wellRoof.castShadow = true;
+            well.add(wellRoof);
+            scene.add(well);
+
+            // Build Robot Helper
+            robotMesh = new THREE.Group();
+            robotMesh.position.set(-5.5, 1.0, 1.0);
+            
+            const body = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.8, 0.5), new THREE.MeshStandardMaterial({ color: 0xbdc3c7, roughness: 0.5, flatShading:true }));
+            body.position.y = 0.5;
+            body.castShadow = true;
+            
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.4, 0.4), new THREE.MeshStandardMaterial({ color: 0xd5dbdb, roughness: 0.5, flatShading:true }));
+            head.position.y = 1.1;
+            head.castShadow = true;
+
+            const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.04), new THREE.MeshBasicMaterial({ color: 0xf1c40f }));
+            eyeL.position.set(-0.1, 1.12, 0.21);
+            const eyeR = eyeL.clone(); eyeR.position.x = 0.1;
+
+            const tread = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.55, 10), new THREE.MeshStandardMaterial({ color: 0x34495e, roughness:0.8 }));
+            tread.rotation.z = Math.PI/2;
+            tread.position.y = 0.1;
+
+            const antenna = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.2), new THREE.MeshBasicMaterial({ color: 0x7f8c8d }));
+            antenna.position.y = 1.4;
+            const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.05, 4, 4), new THREE.MeshBasicMaterial({ color: 0x3498db }));
+            antTip.position.y = 1.5;
+
+            robotMesh.add(body, head, eyeL, eyeR, tread, antenna, antTip);
+            robotMesh.userData = { isRobot: true };
+            scene.add(robotMesh);
+            interactiveObjects.push(body); // Register click handle
+
+            // Low-poly Pine Trees Spacing
+            const treePositions = [
+                [-5.5, -5.5], [5.5, -5.5], [7.5, 1.5], [-7.5, 4.0], [4.5, -7.5], [-3.5, -7.5]
+            ];
+            treePositions.forEach((pos, idx) => {
+                const pTree = new THREE.Group();
+                pTree.position.set(pos[0], 1.0, pos[1]);
+                
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.32, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0x7e5109, roughness:0.9 }));
+                trunk.position.y = 0.55;
+                trunk.castShadow = true;
+
+                const foliage = new THREE.Mesh(new THREE.ConeGeometry(1.3, 2.8, 5), new THREE.MeshStandardMaterial({ color: 0x24a057, roughness:0.8, flatShading:true }));
+                foliage.position.y = 2.3;
+                foliage.castShadow = true;
+
+                pTree.add(trunk, foliage);
+                scene.add(pTree);
+                trees.push({ mesh: pTree, factor: idx * 45 });
+            });
+
+            // Decor Rocks
+            const rockSpots = [[-4.5, 4.5], [6.0, 3.5], [4.5, -2.5], [-2.5, -5.0]];
+            rockSpots.forEach(pos => {
+                const rock = new THREE.Mesh(
+                    new THREE.IcosahedronGeometry(0.35 + Math.random()*0.25, 0),
+                    new THREE.MeshStandardMaterial({ color: 0x9aa0a6, roughness: 0.9, flatShading: true })
+                );
+                rock.position.set(pos[0], 1.0, pos[1]);
+                rock.rotation.set(Math.random(), Math.random(), Math.random());
+                rock.castShadow = true;
+                scene.add(rock);
+            });
+        }
+
+        function assembleHouseModel() {
+            while(houseGroup.children.length > 0) houseGroup.remove(houseGroup.children[0]);
+
+            const wallMat = new THREE.MeshStandardMaterial({ color: 0xe5ded1, roughness: 0.7, flatShading:true });
+            const doorMat = new THREE.MeshStandardMaterial({ color: 0x6e4720, roughness: 0.8 });
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x93d0ec, roughness: 0.2 });
+
+            if (gameState.houseLevel === 1) {
+                const base = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.0, 2.4), wallMat);
+                base.position.y = 1.0;
+                base.castShadow = true; base.receiveShadow = true;
+
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 4), new THREE.MeshStandardMaterial({ color: 0xff5a00, roughness:0.6, flatShading:true }));
+                roof.position.y = 2.7;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+
+                const door = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 0.1), doorMat);
+                door.position.set(0, 0.55, 1.21);
+
+                const windowMesh = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.1), glassMat);
+                windowMesh.position.set(0.6, 1.2, 1.21);
+
+                const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.9, 0.35), new THREE.MeshStandardMaterial({ color: 0x85898c, flatShading:true }));
+                chimney.position.set(-0.7, 2.4, -0.6);
+
+                houseGroup.add(base, roof, door, windowMesh, chimney);
+                houseGroup.userData = { chimneyTop: new THREE.Vector3(-0.7, 2.95, -0.6).add(houseGroup.position) };
+            } 
+            else if (gameState.houseLevel === 2) {
+                const base = new THREE.Mesh(new THREE.BoxGeometry(3.0, 2.4, 2.8), wallMat);
+                base.position.y = 1.2;
+                base.castShadow = true; base.receiveShadow = true;
+
+                const roof = new THREE.Mesh(new THREE.ConeGeometry(2.6, 1.7, 4), new THREE.MeshStandardMaterial({ color: 0x3498db, roughness:0.6, flatShading:true }));
+                roof.position.y = 3.25;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+
+                const door = new THREE.Mesh(new THREE.BoxGeometry(0.65, 1.3, 0.1), doorMat);
+                door.position.set(-0.5, 0.65, 1.41);
+
+                const win = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.1), glassMat);
+                win.position.set(0.6, 1.4, 1.41);
+
+                const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.4, 1.1, 0.4), new THREE.MeshStandardMaterial({ color: 0x7f8c8d, flatShading:true }));
+                chimney.position.set(-0.9, 3.0, -0.7);
+
+                houseGroup.add(base, roof, door, win, chimney);
+                houseGroup.userData = { chimneyTop: new THREE.Vector3(-0.9, 3.6, -0.7).add(houseGroup.position) };
+            } 
+            else {
+                const firstFl = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.4, 3.0), wallMat);
+                firstFl.position.y = 1.2;
+                firstFl.castShadow = true; firstFl.receiveShadow = true;
+
+                const secondFl = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 2.4), wallMat);
+                secondFl.position.set(0.4, 3.3, 0);
+                secondFl.castShadow = true;
+
+                const mainRoof = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.4, 4), new THREE.MeshStandardMaterial({ color: 0x2c3e50, roughness:0.5, flatShading:true }));
+                mainRoof.position.set(0.4, 4.9, 0);
+                mainRoof.rotation.y = Math.PI / 4;
+                mainRoof.castShadow = true;
+
+                const door = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.1), doorMat);
+                door.position.set(-0.7, 0.7, 1.51);
+
+                const w1 = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.1), glassMat);
+                w1.position.set(0.6, 1.4, 1.51);
+                const w2 = w1.clone(); w2.position.set(0.4, 3.4, 1.21);
+
+                const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.5, 0.45), new THREE.MeshStandardMaterial({ color: 0x566573, flatShading:true }));
+                chimney.position.set(-1.1, 3.4, -0.8);
+
+                houseGroup.add(firstFl, secondFl, mainRoof, door, w1, w2, chimney);
+                houseGroup.userData = { chimneyTop: new THREE.Vector3(-1.1, 4.2, -0.8).add(houseGroup.position) };
+            }
+        }
+
+        // --- FARM PLOTS GRID SYSTEM ---
+        function createFarmGrid() {
+            // Spacing aligned with Screenshots
+            const originX = -1.7;
+            const originZ = -0.7;
+            const interval = 1.7;
+
+            for (let i = 0; i < 12; i++) {
+                const col = i % 3;
+                const row = Math.floor(i / 3);
+
+                const px = originX + col * interval;
+                const pz = originZ + row * interval;
+
+                const sGeom = new THREE.BoxGeometry(1.4, 0.15, 1.4);
+                const sMat = new THREE.MeshStandardMaterial({ color: 0x593e30, roughness: 0.9, flatShading:true });
+                const soil = new THREE.Mesh(sGeom, sMat);
+                soil.position.set(px, 1.05, pz);
+                soil.receiveShadow = true;
+                soil.userData = { plotId: i };
+
+                const bGeom = new THREE.BoxGeometry(1.55, 0.2, 1.55);
+                const bMat = new THREE.MeshStandardMaterial({ color: 0x8a5d3b, roughness: 0.9, flatShading:true });
+                const border = new THREE.Mesh(bGeom, bMat);
+                border.position.set(px, 1.0, pz);
+                border.castShadow = true; border.receiveShadow = true;
+                scene.add(border);
+
+                // Progress Bar Billboard Structure
+                const progressGroup = new THREE.Group();
+                progressGroup.position.set(px, 2.0, pz);
+                
+                const bg = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.02), new THREE.MeshBasicMaterial({ color: 0x222222 }));
+                progressGroup.add(bg);
+
+                const fill = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 0.03), new THREE.MeshBasicMaterial({ color: 0x2ecc71 }));
+                progressGroup.add(fill);
+                progressGroup.visible = false;
+                scene.add(progressGroup);
+
+                plots.push({
+                    id: i,
+                    status: 'empty',
+                    cropType: null,
+                    progress: 0,
+                    soilMesh: soil,
+                    borderMesh: border,
+                    plantGroup: null,
+                    progressGroup: progressGroup,
+                    progressFill: fill,
+                    active: i < gameState.maxPlots
+                });
+
+                if (i < gameState.maxPlots) {
+                    interactiveObjects.push(soil);
+                } else {
+                    soil.visible = false;
+                    border.visible = false;
+                }
+                scene.add(soil);
+            }
+        }
+
+        // --- RUNTIME CONTROLLER INTERACTION ---
+        function switchTab(tab) {
+            document.getElementById('tab-seeds').classList.toggle('active', tab === 'seeds');
+            document.getElementById('tab-build').classList.toggle('active', tab === 'build');
+            document.getElementById('container-seeds').style.display = tab === 'seeds' ? 'flex' : 'none';
+            document.getElementById('container-build').style.display = tab === 'build' ? 'flex' : 'none';
+        }
+
+        function selectSeed(seed) {
+            gameState.selectedSeed = seed;
+            document.querySelectorAll('#container-seeds .shop-item').forEach(el => el.classList.remove('selected'));
+            document.getElementById(`item-${seed}`).classList.add('selected');
+        }
+
+        function onSceneClick(event) {
+            if(document.getElementById('quiz-modal').classList.contains('active')) return;
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(interactiveObjects);
+
+            if (hits.length > 0) {
+                const targeted = hits[0].object;
+                
+                if (targeted.parent && targeted.parent.userData.isRobot) {
+                    handleRobotClick();
+                    return;
+                }
+
+                if (targeted.userData.plotId !== undefined) {
+                    handlePlotAction(plots[targeted.userData.plotId], event.clientX, event.clientY);
+                }
+            }
+        }
+
+        function handlePlotAction(plot, sx, sy) {
+            if (plot.status === 'empty') {
+                const config = cropConfigs[gameState.selectedSeed];
+                if (gameState.money >= config.cost) {
+                    gameState.money -= config.cost;
+                    updateHUD();
+                    playSound('plant');
+                    spawnFloatingFX(`-${config.cost} 🪙`, sx, sy, '#e74c3c');
+
+                    plot.status = 'growing';
+                    plot.cropType = gameState.selectedSeed;
+                    plot.progress = 0;
+                    plot.progressGroup.visible = true;
+                    plot.progressFill.scale.x = 0.01;
+
+                    // Small Sprout Model Setup
+                    const sprout = new THREE.Group();
+                    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.35, 5), new THREE.MeshStandardMaterial({ color: 0x7bde5d, roughness:0.9 }));
+                    stem.position.y = 0.175;
+                    const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.03, 0.1), new THREE.MeshStandardMaterial({ color: 0x229954 }));
+                    leaf.position.set(0.06, 0.3, 0);
+                    leaf.rotation.z = 0.25;
+                    sprout.add(stem, leaf);
+                    sprout.position.copy(plot.soilMesh.position);
+                    sprout.position.y += 0.05;
+                    sprout.scale.set(0.4, 0.4, 0.4);
+                    
+                    scene.add(sprout);
+                    plot.plantGroup = sprout;
+                } else {
+                    playSound('error');
+                    spawnFloatingFX('เงินไม่พอ! ❌', sx, sy, '#e74c3c');
+                }
+            } 
+            else if (plot.status === 'mature') {
+                gameState.inventory[plot.cropType]++;
+                updateHUD();
+                playSound('harvest');
+                
+                let icon = plot.cropType === 'tomato' ? '🍅' : plot.cropType === 'carrot' ? '🥕' : '🥬';
+                spawnFloatingFX(`+1 ${icon}`, sx, sy, '#2ecc71');
+
+                scene.remove(plot.plantGroup);
+                plot.status = 'empty';
+                plot.cropType = null;
+                plot.progress = 0;
+                plot.progressGroup.visible = false;
+                plot.plantGroup = null;
+            }
+        }
+
+        function sellAllCrops() {
+            let gains = 0;
+            let count = 0;
+            for (let type in gameState.inventory) {
+                if(gameState.inventory[type] > 0) {
+                    gains += gameState.inventory[type] * cropConfigs[type].sell;
+                    count += gameState.inventory[type];
+                    gameState.inventory[type] = 0;
+                }
+            }
+
+            if (count > 0) {
+                gameState.money += gains;
+                updateHUD();
+                playSound('correct');
+                const box = document.getElementById('btn-sell-all').getBoundingClientRect();
+                spawnFloatingFX(`+${gains} 🪙`, box.left + box.width/2, box.top, '#f1c40f');
+            } else {
+                playSound('error');
+            }
+        }
+
+        function buyPlotExpansion() {
+            if (gameState.maxPlots >= 12) return;
+            const cost = 150;
+            if (gameState.money >= cost) {
+                gameState.money -= cost;
+                const targetPlot = plots[gameState.maxPlots];
+                gameState.maxPlots++;
+                
+                targetPlot.soilMesh.visible = true;
+                targetPlot.borderMesh.visible = true;
+                interactiveObjects.push(targetPlot.soilMesh);
+
+                updateHUD();
+                playSound('correct');
+                const bound = document.getElementById('right-panel').getBoundingClientRect();
+                spawnFloatingFX('ขยายแปลงผักแล้ว! ✨', bound.left - 40, bound.top + 160, '#2ecc71');
+            } else {
+                playSound('error');
+                const bound = document.getElementById('right-panel').getBoundingClientRect();
+                spawnFloatingFX('เงินไม่พอ! 🪙', bound.left - 40, bound.top + 160, '#e74c3c');
+            }
+        }
+
+        function buyHouseUpgrade() {
+            if (gameState.houseLevel >= 3) return;
+            const rates = { 1: 300, 2: 800 };
+            const cost = rates[gameState.houseLevel];
+
+            if (gameState.money >= cost) {
+                gameState.money -= cost;
+                gameState.houseLevel++;
+                assembleHouseModel();
+                updateHUD();
+                playSound('correct');
+                const bound = document.getElementById('right-panel').getBoundingClientRect();
+                spawnFloatingFX('อัปเกรดบ้านแล้ว! 🏠', bound.left - 40, bound.top + 220, '#2ecc71');
+            } else {
+                playSound('error');
+                const bound = document.getElementById('right-panel').getBoundingClientRect();
+                spawnFloatingFX('เงินไม่พอ! 🪙', bound.left - 40, bound.top + 220, '#e74c3c');
+            }
+        }
+
+        // --- MATH MINI-GAME ENGINE ---
+        let correctValue = 0;
+
+        function handleRobotClick() {
+            if (gameState.robotStatus === 'broken') {
+                playSound('error');
+                return;
+            }
+            openQuizFrame();
+        }
+
+        function openQuizFrame() {
+            const overlay = document.getElementById('quiz-modal');
+            const qBox = document.getElementById('quiz-question');
+            const grid = document.getElementById('quiz-options');
+            grid.innerHTML = '';
+
+            const ops = ['+', '-', '*'];
+            const chosenOp = ops[Math.floor(Math.random() * ops.length)];
+            let n1, n2, txt, sol;
+
+            if (chosenOp === '+') {
+                n1 = Math.floor(Math.random() * 70) + 15;
+                n2 = Math.floor(Math.random() * 70) + 15;
+                txt = `${n1} + ${n2} = ?`;
+                sol = n1 + n2;
+            } else if (chosenOp === '-') {
+                n1 = Math.floor(Math.random() * 80) + 20;
+                n2 = Math.floor(Math.random() * n1);
+                txt = `${n1} - ${n2} = ?`;
+                sol = n1 - n2;
+            } else {
+                n1 = Math.floor(Math.random() * 10) + 3;
+                n2 = Math.floor(Math.random() * 11) + 2;
+                txt = `${n1} × ${n2} = ?`;
+                sol = n1 * n2;
+            }
+
+            correctValue = sol;
+            qBox.innerText = txt;
+
+            let set = [sol];
+            while(set.length < 4) {
+                let dev = (Math.floor(Math.random() * 15) + 1) * (Math.random() > 0.5 ? 1 : -1);
+                let dummy = sol + dev;
+                if(dummy >= 0 && !set.includes(dummy)) set.push(dummy);
+            }
+            set.sort(() => Math.random() - 0.5);
+
+            set.forEach(ans => {
+                const opt = document.createElement('button');
+                opt.className = 'quiz-opt';
+                opt.innerText = ans;
+                opt.onclick = () => evaluateQuizAns(ans);
+                grid.appendChild(opt);
+            });
+
+            overlay.classList.add('active');
+        }
+
+        function closeQuiz() {
+            document.getElementById('quiz-modal').classList.remove('active');
+        }
+
+        function evaluateQuizAns(picked) {
+            closeQuiz();
+            if (picked === correctValue) {
+                playSound('correct');
+                gameState.robotStatus = 'buff';
+                gameState.robotTimer = 10;
+                gameState.buffMultiplier = 1.5;
+                
+                const element = document.getElementById('robot-tag');
+                element.innerText = "รดน้ำ 💦";
+                element.className = "robot-label buff";
+
+                spawnFloatingFX('คำตอบถูกต้อง! บัฟรดน้ำทำงาน 💦', window.innerWidth/2, window.innerHeight/2, '#3498db');
+            } else {
+                playSound('wrong');
+                gameState.robotStatus = 'broken';
+                gameState.robotTimer = 10;
+                gameState.buffMultiplier = 1.0;
+
+                const element = document.getElementById('robot-tag');
+                element.innerText = "พัง! (10 วิ)";
+                element.className = "robot-label broken";
+
+                spawnFloatingFX('คำตอบผิด! 💥 หุ่นยนต์ขัดข้อง', window.innerWidth/2, window.innerHeight/2, '#e74c3c');
+                triggerSparkVFX();
+            }
+        }
+
+        // --- RENDERING EFFECTS & SYSTEM FLOW ---
+        function triggerSmokeEmitter() {
+            if(!houseGroup.userData.chimneyTop) return;
+            const sm = new THREE.Mesh(
+                new THREE.SphereGeometry(0.12, 5, 5),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.55 })
+            );
+            sm.position.copy(houseGroup.userData.chimneyTop);
+            scene.add(sm);
+            chimneySmoke.push(sm);
+        }
+
+        function triggerWaterDroplet() {
+            const drop = new THREE.Mesh(
+                new THREE.SphereGeometry(0.04, 4, 4),
+                new THREE.MeshBasicMaterial({ color: 0x3498db })
+            );
+            drop.position.set((Math.random() - 0.5) * 6, 5.5, (Math.random() - 0.5) * 6);
+            scene.add(drop);
+            waterDrops.push(drop);
+        }
+
+        function triggerSparkVFX() {
+            for (let i = 0; i < 20; i++) {
+                const spark = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.04, 4, 4),
+                    new THREE.MeshBasicMaterial({ color: 0xffa000 })
+                );
+                spark.position.copy(robotMesh.position).add(new THREE.Vector3(0, 1.1, 0));
+                spark.userData = {
+                    mx: (Math.random() - 0.5) * 0.18,
+                    my: Math.random() * 0.16 + 0.05,
+                    mz: (Math.random() - 0.5) * 0.18
+                };
+                scene.add(spark);
+                sparkParticles.push(spark);
+            }
+        }
+
+        function updateHUD() {
+            document.getElementById('money-display').innerText = `${gameState.money} เหรียญ`;
+            
+            let currentStock = 0;
+            for(let key in gameState.inventory) currentStock += gameState.inventory[key];
+            document.getElementById('inv-display').innerText = `${currentStock} ชิ้น`;
+
+            const btn = document.getElementById('btn-sell-all');
+            const stxt = document.getElementById('sell-subtext');
+            if (currentStock > 0) {
+                btn.className = 'btn-sell active';
+                stxt.innerText = 'คลิกเพื่อขายทั้งหมด';
+            } else {
+                btn.className = 'btn-sell disabled';
+                stxt.innerText = 'ปลูกพืชเพื่อเก็บเกี่ยว';
+            }
+
+            document.getElementById('plot-count-text').innerText = `(${gameState.maxPlots}/12 ช่อง)`;
+            if(gameState.maxPlots >= 12) {
+                document.getElementById('plot-cost-text').innerText = "ปลดล็อคครบแล้ว";
+            }
+
+            if(gameState.houseLevel === 1) {
+                document.getElementById('house-level-text').innerText = "ระดับ 1 -> 2";
+                document.getElementById('house-cost-text').innerText = "ระดับ 2: -300 🪙";
+            } else if(gameState.houseLevel === 2) {
+                document.getElementById('house-level-text').innerText = "ระดับ 2 -> 3";
+                document.getElementById('house-cost-text').innerText = "ระดับ 3: -800 🪙";
+            } else {
+                document.getElementById('house-level-text').innerText = "ระดับ 3 (สูงสุด)";
+                document.getElementById('house-cost-text').innerText = "อัปเกรดเต็มแล้ว";
+            }
+        }
+
+        function spawnFloatingFX(text, x, y, color) {
+            const tag = document.createElement('div');
+            tag.className = 'floating-text';
+            tag.innerText = text;
+            tag.style.left = `${x}px`;
+            tag.style.top = `${y}px`;
+            tag.style.color = color;
+            document.body.appendChild(tag);
+            setTimeout(() => tag.remove(), 1000);
+        }
+
+        function trackRobotTag() {
+            const targetPos = new THREE.Vector3().copy(robotMesh.position).add(new THREE.Vector3(0, 1.6, 0));
+            targetPos.project(camera);
+            const rx = (targetPos.x * .5 + .5) * window.innerWidth;
+            const ry = (targetPos.y * -.5 + .5) * window.innerHeight;
+            const element = document.getElementById('robot-tag');
+            element.style.left = `${rx}px`;
+            element.style.top = `${ry}px`;
+        }
+
+        // --- MAIN TICK LOOP ANIMATION ---
+        let previousStamp = 0;
+        let cumulativeSmoke = 0;
+
+        function renderLoop(timestamp) {
+            requestAnimationFrame(renderLoop);
+            const delta = (timestamp - previousStamp) / 1000;
+            previousStamp = timestamp;
+
+            controls.update();
+
+            // 1. Fluid Low-Poly Sea Wave Logic
+            if (oceanMesh) {
+                const attrs = oceanMesh.geometry.attributes.position;
+                for (let i = 0; i < attrs.count; i++) {
+                    const u = attrs.getX(i);
+                    const v = attrs.getY(i);
+                    const waveHeight = Math.sin(timestamp * 0.0016 + u * 0.3) * 0.12 + Math.cos(timestamp * 0.0012 + v * 0.25) * 0.12;
+                    attrs.setZ(i, waveHeight);
+                }
+                attrs.needsUpdate = true;
+            }
+
+            // 2. Idle Tree Wind Swaying Animation
+            trees.forEach(t => {
+                t.mesh.rotation.z = Math.sin(timestamp * 0.0022 + t.factor) * 0.02;
+                t.mesh.rotation.x = Math.cos(timestamp * 0.0018 + t.factor) * 0.015;
+            });
+
+            // 3. Farming System Time Computations
+            plots.forEach(plot => {
+                if (plot.status === 'growing') {
+                    const cfg = cropConfigs[plot.cropType];
+                    plot.progress += (delta / cfg.time) * gameState.buffMultiplier;
+                    
+                    if (plot.progress >= 1) {
+                        plot.progress = 1;
+                        plot.status = 'mature';
+                        plot.progressGroup.visible = false;
+                        
+                        playSound('plant');
+                        scene.remove(plot.plantGroup);
+                        
+                        // Mature Plant Geometry Building Structure
+                        const fullCrop = new THREE.Group();
+                        const cropMat = new THREE.MeshStandardMaterial({ color: cfg.color, roughness:0.7, flatShading:true });
+
+                        if(cfg.geomType === 'tomato') {
+                            const fruit = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6, 6), cropMat);
+                            fruit.position.y = 0.32;
+                            fruit.castShadow = true;
+                            const stemCap = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.12), new THREE.MeshLambertMaterial({color: 0x27ae60}));
+                            stemCap.position.y = 0.62;
+                            fullCrop.add(fruit, stemCap);
+                        } else if(cfg.geomType === 'carrot') {
+                            const core = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.65, 5), cropMat);
+                            core.position.y = 0.35;
+                            core.rotation.x = Math.PI; // point downwards
+                            core.castShadow = true;
+                            const topLeaves = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.4, 4), new THREE.MeshLambertMaterial({color: 0x2ecc71}));
+                            topLeaves.position.y = 0.55;
+                            fullCrop.add(core, topLeaves);
+                        } else {
+                            const head = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35, 0), cropMat);
+                            head.position.y = 0.35;
+                            head.castShadow = true;
+                            const wrapLeaf = new THREE.Mesh(new THREE.IcosahedronGeometry(0.39, 0), new THREE.MeshStandardMaterial({color: 0x27ae60, roughness:0.8, wireframe: true}));
+                            wrapLeaf.position.y = 0.35;
+                            fullCrop.add(head, wrapLeaf);
+                        }
+
+                        fullCrop.position.copy(plot.soilMesh.position);
+                        fullCrop.scale.set(0.2, 0.2, 0.2);
+                        scene.add(fullCrop);
+                        plot.plantGroup = fullCrop;
+                    }
+
+                    plot.progressFill.scale.x = Math.max(0.01, plot.progress);
+                    plot.progressFill.position.x = (plot.progress - 1) * 0.55;
+
+                    if(plot.plantGroup && plot.status === 'growing') {
+                        const dynamicScale = 0.4 + plot.progress * 0.6;
+                        plot.plantGroup.scale.set(dynamicScale, dynamicScale, dynamicScale);
+                    }
+                }
+
+                // Smooth Matured Bounce scaling
+                if(plot.status === 'mature' && plot.plantGroup) {
+                    const wave = 1.0 + Math.sin(timestamp * 0.008) * 0.05;
+                    plot.plantGroup.scale.set(wave, wave, wave);
+                }
+
+                if(plot.progressGroup && plot.progressGroup.visible) {
+                    plot.progressGroup.quaternion.copy(camera.quaternion);
+                }
+            });
+
+            // 4. House Chimney System Emitter Loop
+            cumulativeSmoke += delta;
+            if (cumulativeSmoke > 0.35) {
+                triggerSmokeEmitter();
+                cumulativeSmoke = 0;
+            }
+            for (let i = chimneySmoke.length - 1; i >= 0; i--) {
+                const p = chimneySmoke[i];
+                p.position.y += delta * 0.75;
+                p.position.x += Math.sin(timestamp * 0.004 + i) * 0.012;
+                p.scale.addScalar(delta * 0.22);
+                p.material.opacity -= delta * 0.24;
+                if (p.material.opacity <= 0) {
+                    scene.remove(p);
+                    chimneySmoke.splice(i, 1);
+                }
+            }
+
+            // 5. Robot Routine Controller Handles
+            if (gameState.robotStatus !== 'ready') {
+                gameState.robotTimer -= delta;
+                
+                if (gameState.robotStatus === 'buff') {
+                    robotMesh.rotation.y += delta * 7.5; // Spins happily
+                    if(Math.random() < 0.45) triggerWaterDroplet();
+                    document.getElementById('robot-tag').innerText = `รดน้ำ 💦 (${Math.ceil(gameState.robotTimer)}วิ)`;
+                } 
+                else if (gameState.robotStatus === 'broken') {
+                    robotMesh.position.x = -5.5 + Math.sin(timestamp * 0.08) * 0.05; // Malfunction shaking
+                    document.getElementById('robot-tag').innerText = `พัง! (${Math.ceil(gameState.robotTimer)}วิ)`;
+                }
+
+                if (gameState.robotTimer <= 0) {
+                    gameState.robotStatus = 'ready';
+                    gameState.buffMultiplier = 1.0;
+                    robotMesh.rotation.y = 0;
+                    robotMesh.position.x = -5.5;
+                    
+                    const element = document.getElementById('robot-tag');
+                    element.innerText = "QUIZ 🤖";
+                    element.className = "robot-label";
+                }
+            }
+
+            // Fallback Particle Physics Triggers
+            for (let i = waterDrops.length - 1; i >= 0; i--) {
+                const w = waterDrops[i];
+                w.position.y -= delta * 4.2;
+                if(w.position.y <= 1.05) {
+                    scene.remove(w);
+                    waterDrops.splice(i, 1);
+                }
+            }
+
+            for (let i = sparkParticles.length - 1; i >= 0; i--) {
+                const sp = sparkParticles[i];
+                sp.userData.my -= 9.8 * delta * 0.035;
+                sp.position.x += sp.userData.mx;
+                sp.position.y += sp.userData.my;
+                sp.position.z += sp.userData.mz;
+                if (sp.position.y <= 1.0) {
+                    scene.remove(sp);
+                    sparkParticles.splice(i, 1);
+                }
+            }
+
+            trackRobotTag();
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        window.onload = () => {
+            init3D();
+            updateHUD();
+            requestAnimationFrame(renderLoop);
+
+            document.body.addEventListener('click', () => {
+                if (Tone.context.state !== 'running') Tone.start();
+            }, { once: true });
+        };
+    </script>
+</body>
+</html>
